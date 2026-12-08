@@ -71,7 +71,7 @@ Download `AlarmToolsForXProtect-<version>.msi` from [Releases](https://github.co
 
 1. **Every Smart Client PC that should have Send To.**
 2. **The PC with the Management Client.** You need this to choose the rule actions in Rules.
-3. **The Event Server.** You need this to run the rule actions. The installer stops the Event Server while it copies the files and starts it again, so it is down for about ten seconds.
+3. **The Event Server.** You need this to run the rule actions. The installer stops the Event Server while it copies the files and starts it again, so it is down for about ten seconds. It also starts an Event Server that was stopped before you ran it. If that one should stay stopped, stop it again afterwards.
 
 The installer puts the plugin in `C:\Program Files\Milestone\MIPPlugins\XpAlarmTools`. If the Smart Client or Management Client is open, the installer asks it to close. Start it again afterwards.
 
