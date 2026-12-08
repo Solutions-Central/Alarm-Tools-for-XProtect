@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/XpAlarmTools.Core/XpAlarmTools.Core.csproj" />
+    <Project Path="src/XpAlarmTools.Plugin/XpAlarmTools.Plugin.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/XpAlarmTools.Core.Tests/XpAlarmTools.Core.Tests.csproj" />
+  </Folder>
+</Solution>

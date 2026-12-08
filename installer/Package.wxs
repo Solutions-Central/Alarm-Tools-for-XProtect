@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Alarm Tools for XProtect: one MSI for every XProtect computer.
+
+  It puts the plugin in XProtect's shared plugin folder (C:\Program Files\Milestone\MIPPlugins\XpAlarmTools), which
+  the Smart Client, the Management Client and the Event Server all load from:
+    - Smart Client PCs: Send To, the filter bar and the settings.
+    - The Management Client PC: the rule actions can be chosen in Rules.
+    - The Event Server: runs the rule actions. Where the Event Server is installed, it is stopped while the files are
+      replaced and started again afterwards (about ten seconds).
+  A running Smart Client or Management Client is asked to close, so its plugin files can be replaced.
+
+  The UpgradeCode never changes: a newer MSI replaces an older one.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="Alarm Tools for XProtect"
+           Manufacturer="Solutions Central"
+           Version="$(var.Version)"
+           UpgradeCode="{EFB790B1-8CF7-4ABB-B73F-38D3BDCED436}"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="Alarm Tools for XProtect $(var.Version)" Manufacturer="Solutions Central" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Solutions-Central/Alarm-Tools-for-XProtect" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/issues" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- XProtect must be on this computer: its programs live under Program Files\Milestone. -->
+    <Property Id="MILESTONEFOLDER">
+      <DirectorySearch Id="MilestoneFolderSearch" Path="[ProgramFiles64Folder]Milestone" Depth="0" />
+    </Property>
+    <Launch Condition="Installed OR MILESTONEFOLDER"
+            Message="Milestone XProtect was not found on this computer. Install the XProtect Smart Client, Management Client or Event Server first, then run this installer again." />
+
+    <!-- Is the XProtect Event Server installed here? Then it is restarted around the file copy. -->
+    <Property Id="EVENTSERVERSERVICE">
+      <RegistrySearch Id="EventServerServiceSearch" Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\MilestoneEventServerService"
+                      Name="ImagePath" Type="raw" Bitness="always64" />
+    </Property>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="MilestoneFolder" Name="Milestone">
+        <Directory Id="MipPluginsFolder" Name="MIPPlugins">
+          <Directory Id="INSTALLFOLDER" Name="XpAlarmTools" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="AlarmTools" Title="Alarm Tools for XProtect">
+      <Files Directory="INSTALLFOLDER" Include="$(var.PluginDir)\**" />
+      <ComponentRef Id="EventServerRestart" />
+    </Feature>
+
+    <!-- Stops the Event Server before the files are replaced (or removed) and starts it again afterwards. -->
+    <Component Id="EventServerRestart" Directory="INSTALLFOLDER" Condition="EVENTSERVERSERVICE">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Solutions Central\Alarm Tools for XProtect" Name="RestartsEventServer" Type="integer" Value="1" KeyPath="yes" />
+      <ServiceControl Id="EventServerService" Name="MilestoneEventServerService" Stop="both" Start="both" Wait="yes" />
+    </Component>
+
+    <!-- A running Smart Client or Management Client holds the plugin files open: ask it to close first. -->
+    <util:CloseApplication Id="CloseSmartClient" Target="Client.exe" CloseMessage="yes" RebootPrompt="no" />
+    <util:CloseApplication Id="CloseManagementClient" Target="VideoOS.Administration.exe" CloseMessage="yes" RebootPrompt="no" />
+  </Package>
+</Wix>

@@ -1,0 +1,4 @@
+<plugin>
+   <file name="XpAlarmTools.Plugin.dll"/>
+   <load env="SmartClient, Service, Administration"/>
+</plugin>

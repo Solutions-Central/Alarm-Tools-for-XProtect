@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build that version and publish its MSI as a GitHub release.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build, test and package
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./build.ps1 -Msi -Version $env:TAG
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $msi = Get-ChildItem artifacts/msi -Filter *.msi | Select-Object -First 1
+          if (-not $msi) { throw 'No MSI was built.' }
+          gh release create $env:TAG $msi.FullName --title "Alarm Tools for XProtect $env:TAG" --generate-notes

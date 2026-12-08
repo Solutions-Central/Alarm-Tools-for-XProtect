@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases).
+
+## 1.0.0 — 2026-12-08
+
+First release, for Milestone XProtect 2026 R1.
+
+### Send To
+- **Send To** on the Alarm Manager list's right-click menu, for one or many alarms or events: Export List, Evidence Lock…, New Incident…, Existing Incident….
+- The same choices in the alarm window, on a **Send To** button beside Print and on its right-click menu.
+- Evidence locks with editable cameras, time span and retention, and an optional video restriction.
+- Incident Manager incidents: create one with the video, or add the video (and a comment) to an existing one. Shown only when Incident Manager is installed and the role may create incidents.
+- A line in the alarm's activity list for each evidence lock or incident made from it.
+
+### Rule actions
+- Four XProtect rule actions run by the Event Server: add the event's video to the export list, lock it as evidence, create an incident with it, or add it to the newest incident from the same source.
+- Each action runs at most 20 times a minute.
+
+### Alarm list
+- Alarms / Events switch, with an optional switch back to alarms when one arrives.
+- State and Priority filters, and Hide for messages that are only noise (shown again from the Hidden menu or Settings).
+- Text colour rules.
+- "(Access Control Events)" left out of the Message column.
+- Related cameras in the preview for events from inputs, doors and access control units, including cameras other plugins name for their sources (Intrusion Central's points).
+- The Smart Map follows a selected event, as XProtect already does for alarms.
+
+### Settings and installation
+- Settings at the bottom of Settings › Alarm Manager, shared by every Smart Client through the management server.
+- One MSI for Smart Client, Management Client and Event Server computers; the Event Server is restarted where it is installed.

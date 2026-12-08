@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything that can be decided without XProtect: export windows, clip merging, which alarm a camera shows. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>XpAlarmTools.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

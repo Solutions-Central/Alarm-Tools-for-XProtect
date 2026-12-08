@@ -1,0 +1,20 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!--
+    Builds AlarmToolsForXProtect-<version>.msi from the staged plugin folder (build.ps1 -Msi stages it first).
+    WiX Toolset 5 (MS-RL licence). Version comes from Directory.Build.props, or -p:Version=… from build.ps1.
+  -->
+  <PropertyGroup>
+    <OutputName>AlarmToolsForXProtect-$(Version)</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <PluginDir Condition="'$(PluginDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\plugin\XpAlarmTools</PluginDir>
+    <DefineConstants>Version=$(Version);PluginDir=$(PluginDir)</DefineConstants>
+    <!-- The C# projects' setting; WiX's own validation warnings are reported but do not stop the build. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+</Project>
