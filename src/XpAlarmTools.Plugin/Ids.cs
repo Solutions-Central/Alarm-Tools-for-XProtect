@@ -23,6 +23,10 @@ namespace XpAlarmTools.Plugin
         /// <summary>Camera lists other plugins send for their event sources, and Alarm Tools' request for them (<see cref="Core.SourceCameras"/>).</summary>
         public const string SourceCamerasMessage = "AlarmTools.SourceCameras";
         public const string SourceCamerasRequest = "AlarmTools.SourceCamerasRequest";
+
+        /// <summary>Extra alarm-list columns other plugins send, and Alarm Tools' request for them (<see cref="Core.SourceColumns"/>).</summary>
+        public const string SourceColumnsMessage = "AlarmTools.SourceColumns";
+        public const string SourceColumnsRequest = "AlarmTools.SourceColumnsRequest";
     }
 
     /// <summary>

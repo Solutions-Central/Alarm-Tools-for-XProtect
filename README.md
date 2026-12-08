@@ -42,6 +42,7 @@ Each action runs at most 20 times a minute, so a fault that repeats quickly cann
 - **Text colours**: rows take the colour of the first rule they match, for example "Message contains Door Forced: Red". Rules are set in Settings.
 - **Related cameras in the preview**: selecting an alarm or event from an input, a door or an intrusion point shows the cameras linked to it, not only a camera source.
 - **Smart Map for events**: selecting an event moves the Alarm Manager's Smart Map to the event's source. XProtect already does this for alarms whose alarm definition uses Smart Map as its related map.
+- **Columns from other plugins**: another plugin can add columns to the lists, right after Source. Intrusion Central adds **Panel** and **Area**. These columns can't be sorted and aren't in XProtect's column chooser.
 
 The list's Message column also leaves out "(Access Control Events)", so access control alarms read "Door Forced Open" rather than "Door Forced Open (Access Control Events)". Only the display changes: filters, sorting and hidden messages still use XProtect's full text.
 
@@ -81,6 +82,17 @@ msiexec /i AlarmToolsForXProtect-1.0.0.msi /qn
 ```
 
 A newer MSI replaces an older one. To remove Alarm Tools, use **Settings › Apps** in Windows.
+
+## For plugin developers
+
+Another XProtect plugin can tell Alarm Tools about its own event sources, by sending plain-text messages on XProtect's message bus (`MessageCommunication.TransmitMessage`, no destination). Alarm Tools asks for them when a Smart Client starts.
+
+| Message | Request | Text |
+| --- | --- | --- |
+| `AlarmTools.SourceCameras` | `AlarmTools.SourceCamerasRequest` | `v1`, your plugin's id, then one line per source: `source\|camera,camera` |
+| `AlarmTools.SourceColumns` | `AlarmTools.SourceColumnsRequest` | `v1`, your plugin's id, the column titles separated by `\|`, then one line per source: `source\|value\|value` |
+
+Ids are GUIDs with dashes; a source is the event source's object id. In titles and values, write `\` as `\\`, `|` as `\|` and a line break as `\n`. Each message is your whole list and replaces the one before. The formats are in [SourceCameras.cs](src/XpAlarmTools.Core/SourceCameras.cs) and [SourceColumns.cs](src/XpAlarmTools.Core/SourceColumns.cs).
 
 ## Logs
 

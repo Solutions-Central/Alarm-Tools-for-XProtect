@@ -334,8 +334,12 @@ namespace XpAlarmTools.Plugin
                 PluginLog.InfoOnce(nameof(AlarmListDecorator), "menu" + _isEvents, "Send To and Hide added to the right-click menu (" + (_isEvents ? "events" : "alarms") + ").");
             }
 
-            /// <summary>Twice a second: the filter bar keeps its rows hidden and gives new queries its conditions.</summary>
-            public void Tick() => _filterBar.Tick();
+            /// <summary>Twice a second: the filter bar keeps its rows hidden and gives new queries its conditions; supplied columns are added or refreshed.</summary>
+            public void Tick()
+            {
+                _filterBar.Tick();
+                SuppliedColumns.Sync(_rows);
+            }
 
             /// <summary>Text colours from Settings, applied to this page's rows.</summary>
             public void Recolour() => RowColors.Apply(_rows, _isEvents);
