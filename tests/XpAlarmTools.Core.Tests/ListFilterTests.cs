@@ -151,4 +151,111 @@ public class ListFilterTests
 
     [Fact]
     public void Unreadable_profile_gives_nothing() => Assert.Empty(RetentionChoice.FromProfile(new[] { "", "Hours;2", "Days;0" }));
+
+    // ---- Columns other plugins supply (Panel, Area) ----
+
+    private static readonly string[] Titles = { "Panel", "Area" };
+
+    private static IReadOnlyDictionary<string, string> Source(string panel, string area) =>
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Panel"] = panel, ["Area"] = area };
+
+    private static readonly IReadOnlyDictionary<string, string>[] Sources =
+    {
+        Source("North Building", "A10 - Loading Dock"),
+        Source("North Building", "A2 - Lobby"),
+        Source("North Building", "A1 - Offices"),
+        Source("South Building", "A1 - Warehouse"),
+        Source("South Building", ""),
+    };
+
+    [Fact]
+    public void A_column_choice_filters_on_screen_only_and_clear_takes_it_away()
+    {
+        var filter = new ListFilter();
+        filter.Chosen("Panel").Add("North Building");
+
+        Assert.False(filter.IsEmpty);
+        Assert.True(filter.HasColumnChoice);
+        Assert.Empty(filter.Terms(false, Array.Empty<string>()));
+        Assert.Empty(filter.Terms(true, Array.Empty<string>()));
+
+        filter.Clear();
+        Assert.True(filter.IsEmpty);
+        Assert.False(filter.HasColumnChoice);
+        Assert.Empty(filter.ColumnChoices());
+    }
+
+    [Fact]
+    public void Rows_pass_when_every_chosen_column_has_one_of_its_values()
+    {
+        var filter = new ListFilter();
+        filter.Chosen("Panel").Add("north building");
+        filter.Chosen("Area").UnionWith(new[] { "A1 - Offices", "A2 - Lobby" });
+        var choices = filter.ColumnChoices();
+
+        Func<string, string?> Row(string panel, string area) => t => t == "Panel" ? panel : t == "Area" ? area : null;
+        Assert.True(ListFilter.ColumnsAllow(choices, Row("North Building", "A2 - Lobby")));
+        Assert.False(ListFilter.ColumnsAllow(choices, Row("North Building", "A10 - Loading Dock")));
+        Assert.False(ListFilter.ColumnsAllow(choices, Row("South Building", "A1 - Offices")));
+
+        // A row with no value there, such as a camera's event, does not pass.
+        Assert.False(ListFilter.ColumnsAllow(choices, Row("", "")));
+
+        // Nothing chosen passes every row, valueless ones too.
+        Assert.True(ListFilter.ColumnsAllow(new ListFilter().ColumnChoices(), Row("", "")));
+    }
+
+    [Fact]
+    public void The_copy_does_not_follow_later_changes()
+    {
+        var filter = new ListFilter();
+        filter.Chosen("Panel").Add("North Building");
+        var choices = filter.ColumnChoices();
+        string key = filter.ColumnKey;
+
+        filter.Chosen("Panel").Add("South Building");
+
+        Assert.Single(choices[0].Value);
+        Assert.NotEqual(key, filter.ColumnKey);
+    }
+
+    [Fact]
+    public void Area_offers_only_the_chosen_panels_areas_in_natural_order()
+    {
+        var filter = new ListFilter();
+        Assert.Equal(new[] { "North Building", "South Building" }, filter.ChoicesFor("Panel", Titles, Sources));
+        Assert.Equal(new[] { "A1 - Offices", "A1 - Warehouse", "A2 - Lobby", "A10 - Loading Dock" }, filter.ChoicesFor("Area", Titles, Sources));
+
+        filter.Chosen("Panel").Add("North Building");
+        Assert.Equal(new[] { "A1 - Offices", "A2 - Lobby", "A10 - Loading Dock" }, filter.ChoicesFor("Area", Titles, Sources));
+
+        // Panel is before Area, so an area choice does not narrow the panels.
+        filter.Chosen("Area").Add("A2 - Lobby");
+        Assert.Equal(new[] { "North Building", "South Building" }, filter.ChoicesFor("Panel", Titles, Sources));
+    }
+
+    [Fact]
+    public void A_chosen_value_stays_offered_so_it_can_be_unticked()
+    {
+        var filter = new ListFilter();
+        filter.Chosen("Area").Add("A1 - Warehouse");
+        filter.Chosen("Panel").Add("North Building");
+
+        Assert.Contains("A1 - Warehouse", filter.ChoicesFor("Area", Titles, Sources));
+    }
+
+    [Theory]
+    [InlineData(new string[0], "All")]
+    [InlineData(new[] { "A2 - Lobby" }, "A2 - Lobby")]
+    [InlineData(new[] { "A10 - Loading Dock", "A2 - Lobby", "A1 - Offices" }, "A1 - Offices +2")]
+    [InlineData(new[] { "A very long area name that does not fit" }, "A very long area name that does…")]
+    public void Column_summary_is_short(string[] chosen, string expected) =>
+        Assert.Equal(expected, ListFilter.ColumnSummary(new HashSet<string>(chosen)));
+
+    [Fact]
+    public void Natural_order_compares_numbers_as_numbers()
+    {
+        var sorted = new[] { "Panel 10", "panel 9", "A10", "A2", "A02b", "B", "a1" }.OrderBy(v => v, NaturalOrder.Instance).ToArray();
+        Assert.Equal(new[] { "a1", "A2", "A02b", "A10", "B", "panel 9", "Panel 10" }, sorted);
+    }
 }

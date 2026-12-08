@@ -16,8 +16,9 @@ using XpAlarmTools.Core;
 namespace XpAlarmTools.Plugin
 {
     /// <summary>
-    /// The filter controls in the bar above an alarm list: State and Priority (alarms only), Hidden (messages hidden
-    /// for everyone, right-click › Hide) and Clear.
+    /// The filter controls in the bar above an alarm list: State and Priority (alarms only), a menu for each column
+    /// other plugins supply (Intrusion Central's Panel and Area), Hidden (messages hidden for everyone,
+    /// right-click › Hide) and Clear.
     ///
     /// They act on XProtect's own server query, so they hold across every page of the list and for rows that
     /// arrive later. XProtect's filter manager keeps one value per field and cannot express them, and the events
@@ -33,11 +34,20 @@ namespace XpAlarmTools.Plugin
     /// then, and for anything the server does not filter, rows the conditions rule out are hidden on screen.
     /// With nothing set the bar leaves the list alone.
     ///
+    /// The supplied columns' menus cannot go into the query: a panel or area is a set of sources, and XProtect's
+    /// list checks rows arriving live only for "source is" one id (GuidCompare in its Observable*Cache knows only
+    /// Equals), so "source is one of" would stop new rows from appearing. Their rows are hidden on screen instead,
+    /// and while one is set the list fetches the newest <see cref="WideRows"/> rows rather than its usual page
+    /// (XProtect's FilterManager.MaxRows, put back when the choice is cleared), so older matches still show.
+    ///
     /// NOT A SUPPORTED XPROTECT API: see <see cref="AlarmListAccess"/>. UI thread only.
     /// </summary>
     internal sealed class FilterBar
     {
         private const BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        /// <summary>How many of the newest rows the list fetches while a supplied column's menu has a choice.</summary>
+        internal const int WideRows = 1000;
 
         /// <summary>Each list's filter, kept with the list so it survives switching between alarms and events.</summary>
         private static readonly ConditionalWeakTable<System.Windows.Forms.Control, ListFilter> Filters = new ConditionalWeakTable<System.Windows.Forms.Control, ListFilter>();
@@ -50,9 +60,16 @@ namespace XpAlarmTools.Plugin
         private readonly Button? _state;
         private readonly Button? _priority;
         private readonly Button _hidden;
-        private readonly Button? _clear;
+        private readonly Button _clear;
+        private readonly StackPanel _columnMenus;
         private readonly Queue<DateTime> _autoRestarts = new Queue<DateTime>();
         private bool _working = true;
+
+        /// <summary>The supplied columns the menus were made for, and the list's own row count while it fetches more.</summary>
+        private int _columnsVersion = -1;
+        private IReadOnlyList<string> _columnTitles = Array.Empty<string>();
+        private int? _ownRows;
+        private bool _reachChanged;
 
         /// <summary>The query the bar last started, and the last query XProtect started that the bar has checked.</summary>
         private object? _ourSession;
@@ -61,7 +78,7 @@ namespace XpAlarmTools.Plugin
         /// <summary>The list's rows, so rows a query without the conditions still holds can be hidden on screen.</summary>
         private readonly ListView _rows;
         private Predicate<object>? _rowFilter;
-        private IReadOnlyList<FilterTerm> _onScreen = Array.Empty<FilterTerm>();
+        private string? _onScreen;
 
         public FilterBar(System.Windows.Forms.Control list, object page, bool isEvents, ListView rows)
         {
@@ -77,13 +94,16 @@ namespace XpAlarmTools.Plugin
                 _state = MenuButton(() => "State: " + ListFilter.Summary(FilterChoice.States, _filter.States), () => ChoiceMenu(FilterChoice.States, _filter.States));
                 _state.Margin = new Thickness(18, 0, 0, 0);
                 _priority = MenuButton(() => "Priority: " + ListFilter.Summary(FilterChoice.Priorities, _filter.Priorities), () => ChoiceMenu(FilterChoice.Priorities, _filter.Priorities));
-                _clear = new VideoOSButtonTextSmall { Content = "Clear", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Show Every State and Priority Again" };
-                _clear.Click += (s, e) =>
-                {
-                    _filter.Clear();
-                    Changed();
-                };
             }
+
+            // Filled once a plugin supplies columns; on the events list the first one starts the group.
+            _columnMenus = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(isEvents ? 10 : 0, 0, 0, 0) };
+            _clear = new VideoOSButtonTextSmall { Content = "Clear", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+            _clear.Click += (s, e) =>
+            {
+                _filter.Clear();
+                Changed();
+            };
 
             _hidden = MenuButton(() => "Hidden (" + ToolSettings.Options.Hidden.Count + ")", HiddenMenu);
 
@@ -96,7 +116,7 @@ namespace XpAlarmTools.Plugin
             ShowState();
         }
 
-        /// <summary>State, Priority and Clear (alarms only), in order, for beside XProtect's Clear Filter.</summary>
+        /// <summary>State and Priority (alarms only), the supplied columns' menus and Clear, in order, for beside XProtect's Clear Filter.</summary>
         public IEnumerable<FrameworkElement> FilterControls
         {
             get
@@ -104,7 +124,8 @@ namespace XpAlarmTools.Plugin
                 if (!_working) yield break;
                 if (_state != null) yield return _state;
                 if (_priority != null) yield return _priority;
-                if (_clear != null) yield return _clear;
+                yield return _columnMenus;
+                yield return _clear;
             }
         }
 
@@ -130,7 +151,10 @@ namespace XpAlarmTools.Plugin
             Sync(operatorChange: false);
         }
 
-        /// <summary>Called twice a second: keeps the on-screen hiding in place, and gives a new query of XProtect's the conditions.</summary>
+        /// <summary>
+        /// Called twice a second: keeps the on-screen hiding in place, makes the supplied columns' menus once they
+        /// arrive, sets how many rows the list fetches, and gives a new query of XProtect's the conditions.
+        /// </summary>
         public void Tick()
         {
             if (_rowFilter != null && !ReferenceEquals(_rows.Items.Filter, _rowFilter))
@@ -139,21 +163,27 @@ namespace XpAlarmTools.Plugin
                 catch (Exception ex) { PluginLog.ErrorOnce(nameof(FilterBar), "keep", ex); }
             }
 
-            Sync(operatorChange: false);
+            ColumnMenus();
+            Reach();
+            bool reach = _reachChanged;
+            _reachChanged = false;
+            Sync(operatorChange: reach, restart: reach);
         }
 
         /// <summary>
         /// Brings the running query in line with the bar. An operator's change is always applied. Otherwise only a
         /// query XProtect started by itself is looked at, once; restarting it is braked (at most 3 in 5 seconds) so
-        /// the bar and the list can never restart each other in a loop.
+        /// the bar and the list can never restart each other in a loop. With restart, the query is started again
+        /// even when it is right (the list's row count changed).
         /// </summary>
-        private void Sync(bool operatorChange)
+        private void Sync(bool operatorChange, bool restart = false)
         {
             if (!_working) return;
             try
             {
                 IReadOnlyList<FilterTerm> terms = _filter.Terms(_isEvents, ToolSettings.Options.Hidden);
-                if (!_onScreen.SequenceEqual(terms)) OnScreen(terms);
+                string screen = string.Join("\n", terms) + "\n#" + _filter.ColumnKey + "#" + (_filter.HasColumnChoice ? SourceCamerasRelay.Instance.ColumnsVersion : 0);
+                if (screen != _onScreen) OnScreen(terms, screen);
 
                 object? session = AlarmListAccess.Field(_cache, "_currentSession");
                 AlarmFilter? stored = StoredFilter();
@@ -164,7 +194,7 @@ namespace XpAlarmTools.Plugin
                 List<Condition> running = Conditions(SessionFilter(session));
                 List<Condition> own = Conditions(stored);
                 bool right = terms.All(t => Has(running, t)) && running.All(c => own.Any(o => Same(o, c)) || terms.Any(t => Matches(c, t)));
-                if (right)
+                if (right && !restart)
                 {
                     _checkedSession = session;
                     return;
@@ -194,13 +224,17 @@ namespace XpAlarmTools.Plugin
             }
         }
 
-        /// <summary>Hides on screen the rows the conditions rule out (the query itself does the same once it is restarted).</summary>
-        private void OnScreen(IReadOnlyList<FilterTerm> terms)
+        /// <summary>
+        /// Hides on screen the rows the conditions rule out (the query itself does the same once it is restarted),
+        /// and the rows the supplied columns' choices rule out (only ever on screen).
+        /// </summary>
+        private void OnScreen(IReadOnlyList<FilterTerm> terms, string key)
         {
-            _onScreen = terms;
+            _onScreen = key;
             try
             {
-                if (terms.Count == 0)
+                IReadOnlyList<KeyValuePair<string, HashSet<string>>> columns = _filter.ColumnChoices();
+                if (terms.Count == 0 && columns.Count == 0)
                 {
                     if (_rowFilter != null && ReferenceEquals(_rows.Items.Filter, _rowFilter)) _rows.Items.Filter = null;
                     _rowFilter = null;
@@ -208,7 +242,9 @@ namespace XpAlarmTools.Plugin
                 }
 
                 List<FilterTerm> copy = terms.ToList();
-                _rowFilter = row => row == null || copy.All(t => t.Allows(target => RowValue(row, target)));
+                _rowFilter = row => row == null
+                    || (copy.All(t => t.Allows(target => RowValue(row, target)))
+                        && (columns.Count == 0 || ListFilter.ColumnsAllow(columns, title => ColumnValue(row, title))));
                 _rows.Items.Filter = _rowFilter;
             }
             catch (Exception ex)
@@ -230,11 +266,99 @@ namespace XpAlarmTools.Plugin
             }
         }
 
+        /// <summary>A row's value in a supplied column: what the column's publisher gave for the row's source.</summary>
+        private static string ColumnValue(object row, string title) =>
+            row.GetType().GetProperty("ObjectId", BindingFlags.Instance | BindingFlags.Public)?.GetValue(row) is Guid source && source != Guid.Empty
+                ? SourceCamerasRelay.Instance.ColumnValue(source, title)
+                : string.Empty;
+
         private void Changed()
         {
             ShowState();
-            Sync(operatorChange: true);
+            Reach();
+            bool reach = _reachChanged;
+            _reachChanged = false;
+            Sync(operatorChange: true, restart: reach);
         }
+
+        /// <summary>Makes a menu for each column a plugin supplies, once they arrive (and again if they change).</summary>
+        private void ColumnMenus()
+        {
+            int version = SourceCamerasRelay.Instance.ColumnsVersion;
+            if (version == _columnsVersion || !_working) return;
+            _columnsVersion = version;
+            IReadOnlyList<string> titles = SourceCamerasRelay.Instance.ColumnTitles;
+            if (!titles.SequenceEqual(_columnTitles, StringComparer.OrdinalIgnoreCase))
+            {
+                _columnTitles = titles;
+                _columnMenus.Children.Clear();
+                foreach (string title in titles)
+                {
+                    string column = title;
+                    Button menu = MenuButton(() => column + ": " + ListFilter.ColumnSummary(_filter.Chosen(column)), () => ColumnMenu(column));
+                    menu.ToolTip = "Show Only Rows From These " + Plural(column) + " (Looks Through the Newest " + WideRows.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + ")";
+                    _columnMenus.Children.Add(menu);
+                }
+
+                if (titles.Count > 0) PluginLog.InfoOnce(nameof(FilterBar), "columns" + _isEvents, "Filter menus added for " + string.Join(", ", titles) + " (" + (_isEvents ? "events" : "alarms") + ").");
+            }
+
+            ShowState();
+        }
+
+        /// <summary>
+        /// While a supplied column has a choice, the list fetches the newest <see cref="WideRows"/> rows (its first
+        /// page), since its rows are only hidden on screen; afterwards its own count again. A list set to fetch more
+        /// than that already is left alone. XProtect resetting the count (a view's properties applied again) is
+        /// caught on the next tick.
+        /// </summary>
+        private void Reach()
+        {
+            if (!_working || _filterManager == null) return;
+            try
+            {
+                PropertyInfo? maxRows = _filterManager.GetType().GetProperty("MaxRows", AnyInstance);
+                if (maxRows == null || maxRows.PropertyType != typeof(int) || !maxRows.CanWrite)
+                {
+                    PluginLog.InfoOnce(nameof(FilterBar), "rows", "The alarm list has no row count where expected; Panel and Area look only at the rows it fetches.");
+                    return;
+                }
+
+                int current = (int)maxRows.GetValue(_filterManager);
+                if (_filter.HasColumnChoice && current < WideRows)
+                {
+                    _ownRows = current;
+                    maxRows.SetValue(_filterManager, WideRows);
+                    FirstPage();
+                    _reachChanged = true;
+                    PluginLog.Info(nameof(FilterBar), "The " + (_isEvents ? "events" : "alarms") + " list fetches its newest " + WideRows + " rows while a column filter is set (it fetched " + current + ").");
+                }
+                else if (!_filter.HasColumnChoice && _ownRows != null)
+                {
+                    if (current == WideRows)
+                    {
+                        maxRows.SetValue(_filterManager, _ownRows.Value);
+                        FirstPage();
+                        _reachChanged = true;
+                    }
+
+                    PluginLog.Info(nameof(FilterBar), "The " + (_isEvents ? "events" : "alarms") + " list fetches " + _ownRows.Value + " rows again.");
+                    _ownRows = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                PluginLog.ErrorOnce(nameof(FilterBar), "reach", ex);
+            }
+        }
+
+        private void FirstPage()
+        {
+            PropertyInfo? page = _filterManager?.GetType().GetProperty("Page", AnyInstance);
+            if (page != null && page.PropertyType == typeof(int) && page.CanWrite && (int)page.GetValue(_filterManager) > 0) page.SetValue(_filterManager, 0);
+        }
+
+        private static string Plural(string title) => title.EndsWith("s", StringComparison.OrdinalIgnoreCase) ? title : title + "s";
 
         /// <summary>
         /// Restarts the list exactly as XProtect does when its own filter changes: the cache's StartNewFetchSession
@@ -325,13 +449,20 @@ namespace XpAlarmTools.Plugin
 
         private void ShowState()
         {
-            foreach (Button? button in new[] { _state, _priority, _hidden })
+            foreach (Button? button in new[] { _state, _priority, _hidden }.Concat(_columnMenus.Children.OfType<Button>()))
             {
                 if (button?.Tag is Func<string> title) button.Content = title();
             }
 
             _hidden.IsEnabled = ToolSettings.Options.Hidden.Count > 0;
-            if (_clear != null) _clear.IsEnabled = !_filter.IsEmpty;
+
+            // Clear is for what this list's menus set: on the events list, only once there are column menus.
+            var named = new List<string>();
+            if (!_isEvents) named.AddRange(new[] { "State", "Priority" });
+            named.AddRange(_columnTitles);
+            _clear.Visibility = named.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _clear.ToolTip = "Show Every " + (named.Count > 1 ? string.Join(", ", named.Take(named.Count - 1)) + " and " + named[named.Count - 1] : string.Join(string.Empty, named)) + " Again";
+            _clear.IsEnabled = !_filter.IsEmpty;
         }
 
         private Button MenuButton(Func<string> title, Func<ContextMenu> menu)
@@ -363,6 +494,46 @@ namespace XpAlarmTools.Plugin
                 menu.Items.Add(item);
             }
 
+            return menu;
+        }
+
+        /// <summary>
+        /// One supplied column's menu: All, then its values (for Area, only those of the panels chosen before it).
+        /// Ticking stays open; All untick the rest.
+        /// </summary>
+        private ContextMenu ColumnMenu(string title)
+        {
+            var menu = new ContextMenu();
+            HashSet<string> chosen = _filter.Chosen(title);
+            var all = new MenuItem { Header = "All", IsCheckable = true, IsChecked = chosen.Count == 0, StaysOpenOnClick = true };
+            menu.Items.Add(all);
+            menu.Items.Add(new Separator());
+
+            var items = new List<MenuItem>();
+            foreach (string value in _filter.ChoicesFor(title, _columnTitles, SourceCamerasRelay.Instance.SourceValues()))
+            {
+                string choice = value;
+                var item = new MenuItem { Header = choice, IsCheckable = true, IsChecked = chosen.Contains(choice), StaysOpenOnClick = true };
+                item.Click += (s, e) =>
+                {
+                    if (item.IsChecked) chosen.Add(choice);
+                    else chosen.Remove(choice);
+                    all.IsChecked = chosen.Count == 0;
+                    Changed();
+                };
+                items.Add(item);
+                menu.Items.Add(item);
+            }
+
+            all.Click += (s, e) =>
+            {
+                chosen.Clear();
+                all.IsChecked = true;
+                foreach (MenuItem item in items) item.IsChecked = false;
+                Changed();
+            };
+
+            if (items.Count == 0) menu.Items.Add(new MenuItem { Header = "Nothing to Choose Yet", IsEnabled = false });
             return menu;
         }
 

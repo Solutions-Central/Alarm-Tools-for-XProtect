@@ -43,6 +43,7 @@ Each action runs at most 20 times a minute, so a fault that repeats quickly cann
 - **Related cameras in the preview**: selecting an alarm or event from an input, a door or an intrusion point shows the cameras linked to it, not only a camera source.
 - **Smart Map for events**: selecting an event moves the Alarm Manager's Smart Map to the event's source. XProtect already does this for alarms whose alarm definition uses Smart Map as its related map.
 - **Columns from other plugins**: another plugin can add columns to the lists, right after Source. Intrusion Central adds **Panel** and **Area**. These columns can't be sorted and aren't in XProtect's column chooser.
+- **Filter by those columns**: each one also gets a menu beside State and Priority, on the alarms and the events list. Tick one or more panels, then an area (the Area menu lists only the chosen panels' areas). XProtect's query can't select a group of sources, so the other rows are hidden in the list itself; while a choice is set, the list loads its newest 1,000 rows instead of its usual page so that older matches show too.
 
 The list's Message column also leaves out "(Access Control Events)", so access control alarms read "Door Forced Open" rather than "Door Forced Open (Access Control Events)". Only the display changes: filters, sorting and hidden messages still use XProtect's full text.
 

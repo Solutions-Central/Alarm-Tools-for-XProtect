@@ -2,6 +2,11 @@
 
 All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases).
 
+## Unreleased
+
+### Added
+- A filter menu for each column other plugins supply (Intrusion Central's Panel and Area), on the alarms and the events list. A later column offers only the values the earlier ones allow, so Area lists the chosen panels' areas. While a choice is set, the list loads its newest 1,000 rows.
+
 ## 1.1.0 — 2026-12-08
 
 ### Added

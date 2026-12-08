@@ -277,7 +277,7 @@ namespace XpAlarmTools.Plugin
                 };
 
                 var filterBar = new FilterBar(list, page, isEvents, rows);
-                // Left, right after Clear Filter: State, Priority and Clear (alarms only).
+                // Left, right after Clear Filter: State and Priority (alarms only), a menu per supplied column (Panel, Area), Clear.
                 var filters = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Tag = "XpAlarmTools" };
                 foreach (FrameworkElement control in filterBar.FilterControls) filters.Children.Add(control);
                 DockPanel.SetDock(filters, Dock.Left);

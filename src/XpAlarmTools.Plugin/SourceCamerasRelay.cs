@@ -90,6 +90,30 @@ namespace XpAlarmTools.Plugin
             return string.Empty;
         }
 
+        /// <summary>Every source the publishers gave column values for: title → value, the first publisher's value winning.</summary>
+        public IReadOnlyList<IReadOnlyDictionary<string, string>> SourceValues()
+        {
+            var bySource = new Dictionary<Guid, Dictionary<string, string>>();
+            foreach (SourceColumns.Table table in _tables.Values)
+            {
+                foreach (KeyValuePair<Guid, IReadOnlyList<string>> row in table.Rows)
+                {
+                    if (!bySource.TryGetValue(row.Key, out Dictionary<string, string>? values))
+                    {
+                        values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        bySource[row.Key] = values;
+                    }
+
+                    for (int i = 0; i < table.Titles.Count && i < row.Value.Count; i++)
+                    {
+                        if (row.Value[i].Length > 0 && !values.ContainsKey(table.Titles[i])) values[table.Titles[i]] = row.Value[i];
+                    }
+                }
+            }
+
+            return bySource.Values.ToList<IReadOnlyDictionary<string, string>>();
+        }
+
         /// <summary>The cameras a publisher named for this source; empty when none did.</summary>
         public IReadOnlyList<Guid> CamerasFor(Guid source)
         {
