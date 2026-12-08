@@ -36,6 +36,10 @@ Each action runs at most 20 times a minute, so a fault that repeats quickly cann
 
 ### The alarm list
 
+![The Alarm Manager's events list with Alarm Tools: Panel and Area filter menus beside Clear filter, the Alarms / Events switch and Hidden menu on the right, row colours, and the Panel and Area columns after Source](docs/images/alarm-list.png)
+
+*The events list with Intrusion Central's Panel and Area columns. The site, point and area names are samples.*
+
 - **Alarms / Events switch** on the right of the bar above the list. When an alarm comes in while the list shows events, it switches back to alarms (this can be turned off in Settings).
 - **State and Priority filters** beside XProtect's Clear Filter.
 - **Hide**: right-click an alarm or event to hide every one with that message, such as recurring database or maintenance events. The **Hidden** menu, beside the switch, shows them again.

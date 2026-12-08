@@ -3,3 +3,4 @@
 *.wxs text eol=crlf
 *.msi binary
 *.dll binary
+*.png binary
