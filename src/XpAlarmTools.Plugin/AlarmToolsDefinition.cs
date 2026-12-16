@@ -48,11 +48,10 @@ namespace XpAlarmTools.Plugin
             EnvironmentType where = Environment();
             if (where == EnvironmentType.Service)
             {
-                Run("settings", ToolSettings.Start);
+                // Nothing is read, written or connected while the Event Server starts (see ToolSettings.StartInEventServer).
+                Run("settings", ToolSettings.StartInEventServer);
                 Run("rule actions", RuleActions.Instance.Start);
-                PluginLog.Info("Plugin", "Alarm Tools " + VersionString + " started in the Event Server. Rule video " + ToolSettings.Load().Describe()
-                    + ", rule evidence locks kept " + RuleText.Keep(ToolSettings.Options.RuleLockKeep).Label
-                    + ", one incident per source for " + GroupChoice.ByMinutes(ToolSettings.Options.RuleGroupMinutes).Label + ".");
+                PluginLog.Info("Plugin", "Alarm Tools " + VersionString + " started in the Event Server. Its rule actions read the shared settings when a rule first uses them.");
                 return;
             }
 

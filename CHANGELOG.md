@@ -2,6 +2,12 @@
 
 All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases).
 
+## 1.2.1 — 2026-12-16
+
+### Fixed
+- With Alarm Tools on an Event Server, other plugins on that server could stop getting their answers to Smart Clients delivered (XProtect still delivered their messages to every client). Intrusion Central showed "The Event Server stopped answering" a quarter of a minute after each update. In the Event Server, Alarm Tools now connects to XProtect's message bus only when a rule first sends something, and reads its settings only when a rule first needs them, never while the Event Server starts.
+- The Event Server no longer writes the shared settings. At start-up, 1.2.0 could take a failed read for "no shared settings yet" and save its own copy over the operators' settings. A Smart Client also no longer does so when the read fails.
+
 ## 1.2.0 — 2026-12-08
 
 ### Added

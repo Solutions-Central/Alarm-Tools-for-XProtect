@@ -132,7 +132,7 @@ namespace XpAlarmTools.Plugin
                 lock (Gate)
                 {
                     if (_cached != null) return _cached;
-                    _cached = ReadShared() ?? ReadLocal() ?? ToolOptions.Default;
+                    _cached = ReadShared(out _) ?? ReadLocal() ?? ToolOptions.Default;
                     return _cached;
                 }
             }
@@ -141,8 +141,10 @@ namespace XpAlarmTools.Plugin
         /// <summary>Loads the shared settings (sharing this PC's when the server has none) and checks for changes every minute.</summary>
         public static void Start()
         {
-            ToolOptions? shared = ReadShared();
-            if (shared == null)
+            // Only settings that are really not there yet are shared from here. A read that failed (XProtect not ready, a
+            // role without access) says nothing about what is on the server, and writing over it would lose it.
+            ToolOptions? shared = ReadShared(out bool failed);
+            if (shared == null && !failed)
             {
                 ToolOptions? local = ReadLocal();
                 if (local != null && TryWriteShared(local, out _)) PluginLog.Info(nameof(ToolSettings), "No shared settings on the server yet; shared this PC's settings.");
@@ -150,6 +152,18 @@ namespace XpAlarmTools.Plugin
             }
 
             lock (Gate) _cached = shared ?? ToolOptions.Default;
+            _poll = new System.Threading.Timer(_ => Poll(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        }
+
+        /// <summary>
+        /// In the Event Server: nothing is read or written while it starts. Its rule actions read the shared settings the
+        /// first time they need them, and the settings are looked at again every minute after that. The Event Server never
+        /// writes them: they are the operators' settings, shared from their Smart Clients. (1.2.0 read them, and could write
+        /// its own copy over them, during start-up; with 1.2.0 on an Event Server, XProtect stopped delivering other plugins'
+        /// answers by address there.)
+        /// </summary>
+        public static void StartInEventServer()
+        {
             _poll = new System.Threading.Timer(_ => Poll(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         }
 
@@ -194,7 +208,7 @@ namespace XpAlarmTools.Plugin
         {
             try
             {
-                ToolOptions? shared = ReadShared();
+                ToolOptions? shared = ReadShared(out _);
                 if (shared == null) return;
                 bool changed;
                 lock (Gate)
@@ -214,8 +228,10 @@ namespace XpAlarmTools.Plugin
             }
         }
 
-        private static ToolOptions? ReadShared()
+        /// <param name="failed">True when XProtect could not be asked, as opposed to having no shared settings.</param>
+        private static ToolOptions? ReadShared(out bool failed)
         {
+            failed = false;
             try
             {
                 System.Xml.XmlNode? node = Configuration.Instance.GetOptionsConfiguration(SharedId, false);
@@ -224,6 +240,7 @@ namespace XpAlarmTools.Plugin
             }
             catch (Exception ex)
             {
+                failed = true;
                 PluginLog.ErrorOnce(nameof(ToolSettings), "readShared", ex);
                 return null;
             }

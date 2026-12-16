@@ -65,9 +65,9 @@ namespace XpAlarmTools.Plugin
         /// <summary>Event Server only: starts the worker and the message bus.</summary>
         public void Start()
         {
-            try { _bus.Start(); }
-            catch (Exception ex) { PluginLog.Error(nameof(RuleActions), ex); }
-
+            // The message bus is not touched while the Event Server starts: it is connected on the first send (Send starts
+            // it). With 1.2.0 starting it here, XProtect stopped delivering other plugins' answers by address on that
+            // Event Server, while their messages to everyone still arrived.
             _worker = new Thread(Work) { IsBackground = true, Name = "Alarm Tools rule actions" };
             _worker.Start();
             PluginLog.Info(nameof(RuleActions), "Rule actions ready: Export List, Evidence Lock, New Incident, Newest Incident.");
