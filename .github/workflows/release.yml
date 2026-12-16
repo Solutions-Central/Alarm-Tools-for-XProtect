@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag such as v1.0.0 to build that version and publish its MSI as a GitHub release.
+# Alarm Tools is in beta: releases are published as pre-releases with "(Beta)" in the title (see beta.yml).
 on:
   push:
     tags: ['v*.*.*']
@@ -32,4 +33,4 @@ jobs:
         run: |
           $msi = Get-ChildItem artifacts/msi -Filter *.msi | Select-Object -First 1
           if (-not $msi) { throw 'No MSI was built.' }
-          gh release create $env:TAG $msi.FullName --title "Alarm Tools for XProtect $env:TAG" --generate-notes
+          gh release create $env:TAG $msi.FullName --title "Alarm Tools for XProtect $env:TAG (Beta)" --prerelease --generate-notes

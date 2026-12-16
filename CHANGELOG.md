@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases).
+All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases). Every release so far is a beta (a GitHub pre-release).
 
 ## 1.2.1 — 2026-12-16
 

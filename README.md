@@ -2,7 +2,9 @@
 
 Send alarms and events from Milestone XProtect's Alarm Manager straight to where the video needs to go: the export list, an evidence lock, or an Incident Manager incident. It works by hand from the Smart Client and automatically from XProtect rules. It also makes the alarm list easier to work with: switch between alarms and events in one click, colour rows by rules, hide noise, and see a device's linked cameras in the preview.
 
-**[Download the latest installer](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases/latest)**
+> **Beta.** Alarm Tools is being tested before its first stable release, so every release is a pre-release. Try it on a test system first, and report problems under [Issues](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/issues).
+
+**[Download the newest beta installer](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases)** (the top release on the Releases page)
 
 ## What it adds
 

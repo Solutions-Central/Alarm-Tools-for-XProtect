@@ -1,0 +1,36 @@
+name: Beta
+
+# Alarm Tools is in beta until enough people have tested it: every release stays a GitHub pre-release with
+# "(Beta)" in its title, including any published by hand. For the first stable release, delete this workflow
+# and take --prerelease and "(Beta)" out of release.yml.
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark every release as a beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release list --limit 100 --json tagName,isPrerelease,name --jq '.[] | [.tagName, (.isPrerelease | tostring), .name] | @tsv' |
+          while IFS=$'\t' read -r tag pre name; do
+            title="$name"
+            case "$title" in
+              *"(Beta)") ;;
+              *) title="$title (Beta)" ;;
+            esac
+            if [ "$pre" != "true" ] || [ "$title" != "$name" ]; then
+              gh release edit "$tag" --prerelease --title "$title"
+              echo "$tag is a beta: $title"
+            fi
+          done
