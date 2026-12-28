@@ -67,7 +67,7 @@ These settings are shared: they are stored on the XProtect management server, so
 
 ## Requirements
 
-- Milestone XProtect 2026 R1. Alarm Tools was built and tested against this version.
+- Milestone XProtect 2026 R1 servers. Alarm Tools was built against 2026 R1 and tested with the 2026 R1 and 2026 R2 Smart Client; 2026 R2 servers have not been tried yet.
 - The Smart Client, the Management Client and the Event Server, all on 64-bit Windows.
 - XProtect Incident Manager, for the incident features. Everything else works without it.
 - For evidence locks and incidents, the same rights a user needs to create them in XProtect. Rule actions run under the Event Server's own XProtect sign-in, so that account needs these rights too.
