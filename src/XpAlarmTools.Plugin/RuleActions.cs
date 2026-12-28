@@ -304,7 +304,8 @@ namespace XpAlarmTools.Plugin
     /// <summary>
     /// XProtect's message bus between the Event Server and the clients, carrying plain text. Each side says which
     /// messages it listens for. XProtect closes its connection when a client signs out; <see cref="Restore"/>
-    /// attaches to the new one.
+    /// attaches to the new one. Everything Alarm Tools listens for comes from the Event Server's plugins, so a
+    /// message any other program sent is ignored (<see cref="MessageOrigin"/>).
     /// </summary>
     internal sealed class MessageBus : IDisposable
     {
@@ -410,8 +411,17 @@ namespace XpAlarmTools.Plugin
         {
             try
             {
+                Guid stamped = message.ExternalMessageSourceEndPoint?.ObjectId ?? Guid.Empty;
+                Guid server = _messages?.ServerEndPointFQID?.ObjectId ?? Guid.Empty;
+                if (!MessageOrigin.IsEventServer(stamped, server))
+                {
+                    PluginLog.InfoOnce(nameof(MessageBus), "foreign|" + message.MessageId + "|" + stamped, "Ignored " + message.MessageId
+                        + " from endpoint " + stamped + ": only the Event Server's plugins may send it (the message server is " + server + ").");
+                    return null;
+                }
+
                 PluginLog.InfoOnce(nameof(MessageBus), "got|" + message.MessageId, "Received " + message.MessageId + " on XProtect's message bus ("
-                    + (message.Data?.GetType().Name ?? "no data") + ").");
+                    + (message.Data?.GetType().Name ?? "no data") + ", from the Event Server).");
                 if (message.Data is string text) Received?.Invoke(this, text);
             }
             catch (Exception ex)

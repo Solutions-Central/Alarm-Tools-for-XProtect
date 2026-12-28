@@ -2,6 +2,11 @@
 
 All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases). Every release so far is a beta (a GitHub pre-release).
 
+## 1.2.2 — 2026-12-28
+
+### Security
+- The Smart Client accepts linked cameras, Panel and Area values, and rule actions' export-list clips only from the Event Server. Before, any program signed in to XProtect could send them, which could change what operators see or hide events from a Panel or Area filter. Other plugins' columns and cameras now have to come from an Event Server plugin.
+
 ## 1.2.1 — 2026-12-16
 
 ### Fixed

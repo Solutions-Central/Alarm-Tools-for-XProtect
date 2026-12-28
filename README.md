@@ -92,7 +92,7 @@ A newer MSI replaces an older one. To remove Alarm Tools, use **Settings › App
 
 ## For plugin developers
 
-Another XProtect plugin can tell Alarm Tools about its own event sources, by sending plain-text messages on XProtect's message bus (`MessageCommunication.TransmitMessage`, no destination). Alarm Tools asks for them when a Smart Client starts.
+Another XProtect plugin can tell Alarm Tools about its own event sources, by sending plain-text messages on XProtect's message bus (`MessageCommunication.TransmitMessage`, no destination). Alarm Tools asks for them when a Smart Client starts. Send them from an Event Server plugin: Alarm Tools ignores these messages from anywhere else, since any signed-in program can put messages on the bus. It checks the sending endpoint XProtect stamps on each message (`ExternalMessageSourceEndPoint`), not the sender the program names.
 
 | Message | Request | Text |
 | --- | --- | --- |
