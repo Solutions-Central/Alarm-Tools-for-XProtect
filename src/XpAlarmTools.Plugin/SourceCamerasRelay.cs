@@ -49,6 +49,16 @@ namespace XpAlarmTools.Plugin
             _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
         }
 
+        /// <summary>
+        /// The Event Server: take in the cameras other plugins name, so rule actions can use a source's cameras too.
+        /// The message bus is not started here (starting it while the Event Server starts kept other plugins'
+        /// addressed answers from arriving); <see cref="AskSoon"/> starts it the first time a rule needs cameras.
+        /// </summary>
+        public void ListenInEventServer() => _bus.Received += OnReceived;
+
+        /// <summary>A publisher has sent its list of sources' cameras since this process started.</summary>
+        public bool HasCameraLists => !_byPublisher.IsEmpty;
+
         public void Stop()
         {
             _timer?.Dispose();

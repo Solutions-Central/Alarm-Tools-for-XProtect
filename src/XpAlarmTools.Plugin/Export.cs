@@ -67,8 +67,21 @@ namespace XpAlarmTools.Plugin
 
             // Cameras another plugin named for this source (Intrusion Central's points: Access Control units).
             IReadOnlyList<Guid> named = SourceCamerasRelay.Instance.CamerasFor(source.ObjectId);
+            if (named.Count == 0 && source.Kind == Kind.AccessControlUnit)
+            {
+                SourceCamerasRelay.Instance.AskSoon();
+
+                // A rule action in the Event Server (its own worker thread): until a publisher's list has arrived,
+                // wait a moment for the answer rather than act without the source's cameras.
+                if (InEventServer() && !SourceCamerasRelay.Instance.HasCameraLists)
+                {
+                    DateTime until = DateTime.UtcNow.AddSeconds(3);
+                    while (!SourceCamerasRelay.Instance.HasCameraLists && DateTime.UtcNow < until) System.Threading.Thread.Sleep(200);
+                    named = SourceCamerasRelay.Instance.CamerasFor(source.ObjectId);
+                }
+            }
+
             foreach (Guid camera in named) Add(camera, cameras);
-            if (named.Count == 0 && source.Kind == Kind.AccessControlUnit) SourceCamerasRelay.Instance.AskSoon();
 
             try
             {
@@ -221,6 +234,12 @@ namespace XpAlarmTools.Plugin
             {
                 PluginLog.ErrorOnce(nameof(CameraResolver), "related", ex);
             }
+        }
+
+        private static bool InEventServer()
+        {
+            try { return EnvironmentManager.Instance.EnvironmentType == EnvironmentType.Service; }
+            catch { return false; }
         }
 
         private static void Add(Guid camera, List<Guid> cameras)
@@ -418,15 +437,20 @@ namespace XpAlarmTools.Plugin
                     if (camera != null) items.Add((camera.FQID, new VideoOS.Platform.Util.TimeInterval(clip.From, clip.To)));
                 }
 
+                // XProtect gives a Smart Client only the cameras its user's roles include, so a clip of any other
+                // camera (or of one removed since) is left out: that user may not export it.
+                string unseen = items.Count < clips.Count
+                    ? " " + (clips.Count - items.Count) + " of its " + clips.Count + " clip(s) are of cameras the signed-in user cannot see (their roles do not include them, or they were removed), so they were left out."
+                    : string.Empty;
                 if (items.Count == 0)
                 {
-                    PluginLog.Info(nameof(ExportSender), from + ": \"" + what + "\" has no camera this Smart Client knows.");
+                    PluginLog.Info(nameof(ExportSender), from + ": \"" + what + "\" added nothing." + unseen);
                     return;
                 }
 
                 EnvironmentManager.Instance.SendMessage(new Message(MessageId.SmartClient.AddToExportCommand,
                     new AddToExportCommandData { ItemsToExport = items, ShowConfirmationToasts = true }));
-                PluginLog.Info(nameof(ExportSender), from + ": \"" + what + "\" -> " + items.Count + " clip(s).");
+                PluginLog.Info(nameof(ExportSender), from + ": \"" + what + "\" -> " + items.Count + " clip(s)." + unseen);
             }
             catch (Exception ex)
             {

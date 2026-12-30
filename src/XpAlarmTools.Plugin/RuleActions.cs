@@ -30,14 +30,15 @@ namespace XpAlarmTools.Plugin
     /// The Event Server hands each action over at once and they run one after another on a worker of their own;
     /// each runs at most 20 times a minute (a flapping point is not allowed to flood the system).
     /// Like Milestone's own Webhooks plugin, the definitions load in the Management Client (to show in Rules) and
-    /// in the Event Server (to run).
+    /// in the Event Server (to run); the Event Server only offers them while <see cref="EventServerPart"/> keeps
+    /// Alarm Tools in its plugin list.
     /// </summary>
     internal sealed class RuleActions : ActionManager
     {
         public static readonly RuleActions Instance = new RuleActions();
 
         private readonly RuleThrottle _throttle = new RuleThrottle(20, TimeSpan.FromMinutes(1));
-        private readonly BlockingCollection<(Guid Action, BaseEvent Event)> _work = new BlockingCollection<(Guid, BaseEvent)>(200);
+        private readonly BlockingCollection<(Guid Action, BaseEvent Event, IReadOnlyList<Guid> Chosen)> _work = new BlockingCollection<(Guid, BaseEvent, IReadOnlyList<Guid>)>(200);
         private readonly MessageBus _bus = new MessageBus();
         private readonly IncidentGroups<object> _groups = new IncidentGroups<object>();
         private Thread? _worker;
@@ -46,20 +47,35 @@ namespace XpAlarmTools.Plugin
         {
         }
 
-        public override Collection<ActionDefinition> GetActionDefinitions() => new Collection<ActionDefinition>
+        public override Collection<ActionDefinition> GetActionDefinitions()
         {
-            Define(Ids.ExportListAction, "Alarm Tools: Add the Event's Video to the Export List"),
-            Define(Ids.EvidenceLockAction, "Alarm Tools: Lock the Event's Video as Evidence"),
-            Define(Ids.NewIncidentAction, "Alarm Tools: Create an Incident With the Event's Video"),
-            Define(Ids.NewestIncidentAction, "Alarm Tools: Add the Event's Video to the Newest Incident From Its Source"),
-        };
+            if (EnvironmentManager.Instance.EnvironmentType == EnvironmentType.Service)
+            {
+                PluginLog.InfoOnce(nameof(RuleActions), "read", "The Event Server's rule system read the rule actions; they are offered in Rules.");
+            }
 
-        private static ActionDefinition Define(Guid id, string text) => new ActionDefinition
+            return new Collection<ActionDefinition>
+            {
+                Define(Ids.ExportListAction, "Alarm Tools: Add the Event's Video to the Export List", "Alarm Tools: Add the Event's Video (and {0}) to the Export List"),
+                Define(Ids.EvidenceLockAction, "Alarm Tools: Lock the Event's Video as Evidence", "Alarm Tools: Lock the Event's Video (and {0}) as Evidence"),
+                Define(Ids.NewIncidentAction, "Alarm Tools: Create an Incident With the Event's Video", "Alarm Tools: Create an Incident With the Event's Video (and {0})"),
+                Define(Ids.NewestIncidentAction, "Alarm Tools: Add the Event's Video to the Newest Incident From Its Source", "Alarm Tools: Add the Event's Video (and {0}) to the Newest Incident From Its Source"),
+            };
+        }
+
+        /// <summary>
+        /// Each action offers a camera picker, for cameras to take video from as well as the event's own. The picker
+        /// is not optional for XProtect: its configuration API cannot put an action that offers no items into a
+        /// rule (AddRule fails with "Value cannot be null. Parameter name: source", checked on a 2026 R1 management
+        /// server), so Rules could not use them. Leaving the picker empty uses only the event's cameras.
+        /// </summary>
+        private static ActionDefinition Define(Guid id, string name, string withCameras) => new ActionDefinition
         {
             Id = id,
-            Name = text,
-            SelectionText = text,
-            DescriptionText = text,
+            Name = name,
+            SelectionText = string.Format(System.Globalization.CultureInfo.InvariantCulture, withCameras, "<Cameras>"),
+            DescriptionText = withCameras,
+            ActionItemKind = new ActionElement { DefaultText = "Cameras", ItemKinds = new Collection<Guid> { Kind.Camera } },
         };
 
         /// <summary>Event Server only: starts the worker and the message bus.</summary>
@@ -88,7 +104,8 @@ namespace XpAlarmTools.Plugin
                 return;
             }
 
-            if (_worker == null || !_work.TryAdd((actionId, sourceEvent)))
+            IReadOnlyList<Guid> chosen = (actionItems ?? new Collection<FQID>()).Where(i => i?.Kind == Kind.Camera && i.ObjectId != Guid.Empty).Select(i => i.ObjectId).Distinct().ToList();
+            if (_worker == null || !_work.TryAdd((actionId, sourceEvent, chosen)))
             {
                 PluginLog.Info(nameof(RuleActions), "Too many rule actions waiting; one was skipped (" + Title(actionId) + ").");
             }
@@ -96,11 +113,11 @@ namespace XpAlarmTools.Plugin
 
         private void Work()
         {
-            foreach (var (action, sourceEvent) in _work.GetConsumingEnumerable())
+            foreach (var (action, sourceEvent, chosen) in _work.GetConsumingEnumerable())
             {
                 try
                 {
-                    Run(action, sourceEvent);
+                    Run(action, sourceEvent, chosen);
                 }
                 catch (Exception ex)
                 {
@@ -109,7 +126,7 @@ namespace XpAlarmTools.Plugin
             }
         }
 
-        private void Run(Guid action, BaseEvent sourceEvent)
+        private void Run(Guid action, BaseEvent sourceEvent, IReadOnlyList<Guid> chosen)
         {
             string what = Title(action);
             if (!_throttle.Allow(what, DateTime.UtcNow))
@@ -121,7 +138,8 @@ namespace XpAlarmTools.Plugin
             SelectedRow? row = SelectedRow.From(sourceEvent);
             if (row == null) return;
             ToolOptions options = ToolSettings.Options;
-            IReadOnlyList<Clip> clips = IncidentPlan.Clips(new[] { new ClipSource(row.TimeUtc, row.Cameras) }, options.Window, Array.Empty<Guid>(), Array.Empty<Guid>());
+            IReadOnlyList<Guid> cameras = row.Cameras.Concat(chosen).Distinct().ToList();
+            IReadOnlyList<Clip> clips = IncidentPlan.Clips(new[] { new ClipSource(row.TimeUtc, cameras) }, options.Window, Array.Empty<Guid>(), Array.Empty<Guid>());
             string title = RuleText.Header(row.Name, row.Source);
             string line = EvidenceLockPlan.DescriptionLine(row.TimeUtc.ToLocalTime(), row.Name, row.Source);
             if (clips.Count == 0 && action != Ids.NewIncidentAction && action != Ids.NewestIncidentAction)

@@ -8,6 +8,9 @@ namespace XpAlarmTools.Plugin
         public static readonly Guid Plugin = new Guid("d1ea5a8f-4bad-4313-8791-84a025d78ec4");
         public static readonly Guid SettingsPage = new Guid("7895ceec-c156-4c74-b6f5-2345598c12df");
 
+        /// <summary>The background plugin that keeps Alarm Tools in the Event Server (<see cref="EventServerPart"/>).</summary>
+        public static readonly Guid EventServerPart = new Guid("bc2ba708-6636-45ca-a49b-69ae5077e682");
+
         /// <summary>Rule actions (Management Client › Rules). Rules store these ids.</summary>
         public static readonly Guid ExportListAction = new Guid("5b0f1e7c-2a44-4d3e-9a51-0c8e6f2d7b31");
         public static readonly Guid EvidenceLockAction = new Guid("9e3c6a12-77d0-4b8f-a1e4-5f2b8c90d6a7");

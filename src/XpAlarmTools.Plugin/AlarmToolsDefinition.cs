@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
 using VideoOS.Platform;
+using VideoOS.Platform.Background;
 using VideoOS.Platform.Client;
 using XpAlarmTools.Core;
 
@@ -20,6 +22,10 @@ namespace XpAlarmTools.Plugin
     public sealed class AlarmToolsDefinition : PluginDefinition
     {
         private readonly Collection<SettingsPanelPlugin> _settings = new Collection<SettingsPanelPlugin>();
+        private readonly List<BackgroundPlugin> _background = new List<BackgroundPlugin> { new EventServerPart() };
+
+        /// <summary>The version, as the plugin reports it.</summary>
+        internal static string Version => typeof(AlarmToolsDefinition).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         private Image? _icon;
 
         /// <summary>The rule actions: listed in the Management Client, run in the Event Server.</summary>
@@ -32,7 +38,10 @@ namespace XpAlarmTools.Plugin
 
         public override string Manufacturer => "Solutions Central";
 
-        public override string VersionString => typeof(AlarmToolsDefinition).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        public override string VersionString => Version;
+
+        /// <summary>The Event Server's part (<see cref="EventServerPart"/>); XProtect runs it only there.</summary>
+        public override List<BackgroundPlugin> BackgroundPlugins => _background;
 
         public override Image Icon => _icon ??= ToolIcons.ToImage(ToolIcons.Shield);
 
@@ -46,14 +55,9 @@ namespace XpAlarmTools.Plugin
         public override void Init()
         {
             EnvironmentType where = Environment();
-            if (where == EnvironmentType.Service)
-            {
-                // Nothing is read, written or connected while the Event Server starts (see ToolSettings.StartInEventServer).
-                Run("settings", ToolSettings.StartInEventServer);
-                Run("rule actions", RuleActions.Instance.Start);
-                PluginLog.Info("Plugin", "Alarm Tools " + VersionString + " started in the Event Server. Its rule actions read the shared settings when a rule first uses them.");
-                return;
-            }
+
+            // The Event Server's part is a background plugin of its own (EventServerPart), which XProtect starts there.
+            if (where == EnvironmentType.Service) return;
 
             if (where == EnvironmentType.Administration)
             {
@@ -77,13 +81,6 @@ namespace XpAlarmTools.Plugin
         public override void Close()
         {
             EnvironmentType where = Environment();
-            if (where == EnvironmentType.Service)
-            {
-                Run("rule actions", RuleActions.Instance.Stop);
-                Run("settings", ToolSettings.Stop);
-                return;
-            }
-
             if (where != EnvironmentType.SmartClient) return;
             Run("source cameras", SourceCamerasRelay.Instance.Stop);
             Run("rule export list", ExportRelay.Instance.Stop);

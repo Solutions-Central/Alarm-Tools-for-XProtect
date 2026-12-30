@@ -27,12 +27,14 @@ The incident choices appear only when XProtect Incident Manager is installed and
 
 ### Rule actions, for the Event Server
 
-In the Management Client, **Rules** gains four actions. The Event Server runs them for the event that triggered the rule, using that event's cameras:
+In the Management Client, **Rules** gains four actions. The Event Server runs them for the event that triggered the rule:
 
-- **Alarm Tools: Add the Event's Video to the Export List.** The clips appear on the export list of every Smart Client running Alarm Tools.
-- **Alarm Tools: Lock the Event's Video as Evidence.**
-- **Alarm Tools: Create an Incident With the Event's Video.**
-- **Alarm Tools: Add the Event's Video to the Newest Incident From Its Source.** Repeated events from one source go into the same incident until it is older than a time you choose, instead of each starting a new one.
+- **Alarm Tools: Add the Event's Video (and &lt;Cameras&gt;) to the Export List.** The clips appear on the export list of every Smart Client running Alarm Tools, for the cameras its user's roles include.
+- **Alarm Tools: Lock the Event's Video (and &lt;Cameras&gt;) as Evidence.**
+- **Alarm Tools: Create an Incident With the Event's Video (and &lt;Cameras&gt;).**
+- **Alarm Tools: Add the Event's Video (and &lt;Cameras&gt;) to the Newest Incident From Its Source.** Repeated events from one source go into the same incident until it is older than a time you choose, instead of each starting a new one.
+
+Click **&lt;Cameras&gt;** in the rule to pick cameras or camera groups. XProtect will not save the rule until at least one is picked. The action uses those cameras and the event's own: the camera that raised it, the device's related cameras, or the cameras another plugin links to it (Intrusion Central's points, for example).
 
 Each action runs at most 20 times a minute, so a fault that repeats quickly cannot flood the system.
 

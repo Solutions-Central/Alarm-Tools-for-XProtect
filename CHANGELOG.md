@@ -2,6 +2,14 @@
 
 All notable changes to Alarm Tools for XProtect. Versions follow [Semantic Versioning](https://semver.org/); each release's installer is attached to its [GitHub release](https://github.com/Solutions-Central/Alarm-Tools-for-XProtect/releases). Every release so far is a beta (a GitHub pre-release).
 
+## 1.2.3 — 2026-12-28
+
+### Fixed
+- The rule actions were missing from Rules in every earlier release. The Event Server unloads any plugin without an Event Server part of its own, and Alarm Tools had none. It now has one, "Alarm Tools Rule Actions".
+- XProtect would not save a rule with an Alarm Tools action ("Value cannot be null"). Each action now has a camera list, shown as &lt;Cameras&gt; in the rule. XProtect requires at least one camera or camera group there, and the action uses those cameras as well as the event's own.
+- A rule's clips that a Smart Client leaves out, because its user's roles do not include those cameras, are now counted in the Smart Client's Alarm Tools log, with the reason.
+- In the Event Server, rule actions for an Intrusion Central point now use the point's linked cameras. Before, they used none.
+
 ## 1.2.2 — 2026-12-28
 
 ### Security
